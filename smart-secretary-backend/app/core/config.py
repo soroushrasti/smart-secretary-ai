@@ -1,0 +1,39 @@
+from pydantic_settings import BaseSettings, SettingsConfigDict
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    APP_NAME: str = "Smart Secretary AI"
+    ENVIRONMENT: str = "development"
+    API_V1_PREFIX: str = "/api/v1"
+    SECRET_KEY: str = "unsafe-dev-secret-change-me"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+    CORS_ORIGINS: str = "http://localhost:4200"
+    POSTGRES_PASSWORD: str = ""
+    DATABASE_URL: str = "postgresql+asyncpg://smartsecretary:change_me@localhost:5432/smartsecretary"
+    REDIS_URL: str = "redis://localhost:6379/0"
+    TEMPORAL_ADDRESS: str = "localhost:7233"
+    TEMPORAL_NAMESPACE: str = "default"
+    TEMPORAL_TASK_QUEUE: str = "smart-secretary"
+    MINIO_ENDPOINT: str = "localhost:9000"
+    MINIO_ACCESS_KEY: str = "smartsecretary"
+    MINIO_SECRET_KEY: str = "change_this_minio_secret"
+    MINIO_BUCKET: str = "clinic-files"
+    MINIO_SECURE: bool = False
+    BOOTSTRAP_TENANT_NAME: str = "Demo Clinic"
+    BOOTSTRAP_ADMIN_EMAIL: str = ""
+    BOOTSTRAP_ADMIN_PASSWORD: str = ""
+    LLM_MODE: str = "mock"
+    LLM_BASE_URL: str = ""
+    LLM_API_KEY: str = ""
+    LLM_MODEL: str = ""
+    TELEGRAM_BOT_TOKEN: str = ""
+    TELEGRAM_WEBHOOK_SECRET: str = ""
+    KAVENEGAR_API_KEY: str = ""
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = ""
+    SMTP_USE_TLS: bool = True
+    PUBLIC_WEBHOOK_BASE_URL: str = "http://localhost:8000"
+    LOG_LEVEL: str = "INFO"
+settings = Settings()

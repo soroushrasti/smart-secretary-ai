@@ -1,0 +1,56 @@
+import httpx
+from app.core.config import settings
+
+class NotificationResult:
+    def __init__(self, ok: bool, provider_id: str = "", error: str = ""):
+        self.ok, self.provider_id, self.error = ok, provider_id, error
+
+async def send_telegram(chat_id: str, text: str) -> NotificationResult:
+    token=settings.TELEGRAM_BOT_TOKEN
+    if not token:
+        return NotificationResult(False,error="Telegram bot token is not configured")
+    url=f"https://api.telegram.org/bot{token}/sendMessage"
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            r=await client.post(url,json={"chat_id":chat_id,"text":text})
+            r.raise_for_status()
+            data=r.json()
+            return NotificationResult(bool(data.get("ok")),str(data.get("result",{}).get("message_id","")))
+    except Exception as exc:
+        return NotificationResult(False,error=type(exc).__name__)
+
+async def send_sms_kavenegar(receptor: str, message: str) -> NotificationResult:
+    # Kavenegar adapter is enabled only after a real API key is supplied.
+    if not settings.KAVENEGAR_API_KEY:
+        return NotificationResult(False,error="Kavenegar API key is not configured")
+    url=f"https://api.kavenegar.com/v1/{settings.KAVENEGAR_API_KEY}/sms/send.json"
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            r=await client.post(url,data={"receptor":receptor,"message":message})
+            r.raise_for_status()
+            data=r.json()
+            entries=data.get("entries") or []
+            return NotificationResult(bool(entries),str(entries[0].get("messageid","")) if entries else "")
+    except Exception as exc:
+        return NotificationResult(False,error=type(exc).__name__)
+
+
+def _send_email_sync(recipient: str, subject: str, body: str):
+    import smtplib
+    from email.message import EmailMessage
+    msg=EmailMessage(); msg["From"]=settings.SMTP_FROM; msg["To"]=recipient; msg["Subject"]=subject; msg.set_content(body)
+    with smtplib.SMTP(settings.SMTP_HOST,settings.SMTP_PORT,timeout=20) as server:
+        server.ehlo()
+        if settings.SMTP_USE_TLS: server.starttls(); server.ehlo()
+        if settings.SMTP_USERNAME: server.login(settings.SMTP_USERNAME,settings.SMTP_PASSWORD)
+        server.send_message(msg)
+
+async def send_email(recipient: str, subject: str, body: str) -> NotificationResult:
+    import asyncio
+    if not settings.SMTP_HOST or not settings.SMTP_FROM:
+        return NotificationResult(False,error="SMTP is not configured")
+    try:
+        await asyncio.to_thread(_send_email_sync,recipient,subject,body)
+        return NotificationResult(True)
+    except Exception as exc:
+        return NotificationResult(False,error=type(exc).__name__)
