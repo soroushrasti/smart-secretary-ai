@@ -20,11 +20,13 @@ services:
     restart: unless-stopped
 
   minio:
-    image: minio/minio:RELEASE.2025-02-07T23-21-09Z
-    command: server /data --console-address ":9001"
+    # S3-compatible object store (RustFS replaces MinIO, whose images were removed from Docker Hub).
+    # Service name stays "minio" so MINIO_* settings and the app config are unchanged.
+    image: rustfs/rustfs:1.0.7
     environment:
-      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-smartsecretary}
-      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-change_this_minio_secret}
+      RUSTFS_ACCESS_KEY: ${MINIO_ACCESS_KEY:-smartsecretary}
+      RUSTFS_SECRET_KEY: ${MINIO_SECRET_KEY:-change_this_minio_secret}
+      RUSTFS_CONSOLE_ENABLE: "true"
     volumes: [minio_data:/data]
     ports: ["127.0.0.1:9001:9001"]
     restart: unless-stopped
