@@ -55,3 +55,6 @@ URLs: API http://localhost:8000 (`/docs`, `/health`) · FE http://localhost:4200
 
 ## Status / backlog
 See `docs/SDLC.md` §Roadmap. Not yet done: `.venv`, automated tests for registration/portal, rate limiting on public signup, email/SMS verification, password reset, token refresh endpoint, doctor self-service schedule editing, Prometheus/Grafana.
+
+## Server deployment
+`deploy/server-deploy.sh` is a self-contained script for a Linux server: upload only that file and run `sudo bash server-deploy.sh` (re-run to update). It installs docker, clones/updates both repos from GitHub (`/opt/smart-secretary`), creates `.env` once with random secrets, writes a compose override (publishes API on 8000, builds FE nginx on 80, sets `API_URL`/CORS to `PUBLIC_HOST`) and starts everything. Options via env vars (see script header). It deploys what is **pushed to GitHub** — push `main` of both repos first. Untested on a real server so far (compose merge was validated locally).

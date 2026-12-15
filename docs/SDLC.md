@@ -58,3 +58,4 @@ Next up: `.venv`; pytest for new code; signup rate limiting + verification; pass
 ## 11. Change log
 - Replaced MinIO with RustFS in compose; fixed Temporal config path; fixed duplicate tables in migration 0002.
 - Added clinic/doctor/patient registration, role guards, portal API (BE) and register/portal pages with role-based routing (FE).
+- Added `deploy/server-deploy.sh` (one-file Linux server deploy); FE auth calls now honour runtime `API_URL`.
