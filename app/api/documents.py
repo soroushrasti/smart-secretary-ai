@@ -4,7 +4,7 @@ from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.session import get_db
-from app.deps import current_user
+from app.deps import current_user, staff_user
 from app.core.config import settings
 from app.models.entities import Document, Patient
 from app.services.storage import s3_client
@@ -14,7 +14,7 @@ MAX_BYTES=10*1024*1024
 ALLOWED={"application/pdf","image/jpeg","image/png"}
 @router.post("")
 async def upload_document(file:UploadFile=File(...),patient_id:str|None=Form(default=None),
-                          db:AsyncSession=Depends(get_db),user=Depends(current_user)):
+                          db:AsyncSession=Depends(get_db),user=Depends(staff_user)):
     if file.content_type not in ALLOWED: raise HTTPException(415,"Only PDF, JPEG and PNG files are accepted")
     content=await file.read(MAX_BYTES+1)
     if not content or len(content)>MAX_BYTES: raise HTTPException(413,"File is empty or exceeds 10 MB")
@@ -41,7 +41,7 @@ async def upload_document(file:UploadFile=File(...),patient_id:str|None=Form(def
     await db.commit()
     return {"id":str(doc_id),"filename":obj.original_filename,"content_type":obj.content_type,"size_bytes":obj.size_bytes}
 @router.get("")
-async def list_documents(patient_id:str|None=None,db:AsyncSession=Depends(get_db),user=Depends(current_user)):
+async def list_documents(patient_id:str|None=None,db:AsyncSession=Depends(get_db),user=Depends(staff_user)):
     q=select(Document).where(Document.tenant_id==user.tenant_id)
     if patient_id: q=q.where(Document.patient_id==patient_id)
     rows=await db.scalars(q.order_by(Document.created_at.desc()).limit(200))
@@ -49,7 +49,7 @@ async def list_documents(patient_id:str|None=None,db:AsyncSession=Depends(get_db
              "filename":x.original_filename,"content_type":x.content_type,"size_bytes":x.size_bytes,"created_at":x.created_at}
             for x in rows.all()]
 @router.get("/{document_id}/download")
-async def download_document(document_id:str,db:AsyncSession=Depends(get_db),user=Depends(current_user)):
+async def download_document(document_id:str,db:AsyncSession=Depends(get_db),user=Depends(staff_user)):
     obj=await db.scalar(select(Document).where(Document.id==document_id,Document.tenant_id==user.tenant_id))
     if not obj: raise HTTPException(404,"Document not found")
     try:

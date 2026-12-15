@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.session import get_db
-from app.deps import current_user
+from app.deps import current_user, staff_user
 from app.models.entities import Doctor, Service, Appointment, Tenant, ClinicHoliday, AgentTask
 from app.models.extended import DoctorSchedule, AuditLog, Notification
 from app.services.notifications import send_sms_kavenegar, send_telegram, send_email
@@ -37,13 +37,13 @@ async def audit(db, user, action, entity_type, entity_id="", details=None):
                     details=details or {}))
 
 @router.get("/schedules")
-async def list_schedules(db: AsyncSession=Depends(get_db), user=Depends(current_user)):
+async def list_schedules(db: AsyncSession=Depends(get_db), user=Depends(staff_user)):
     rows=await db.scalars(select(DoctorSchedule).where(DoctorSchedule.tenant_id==user.tenant_id)
                           .order_by(DoctorSchedule.doctor_id,DoctorSchedule.weekday,DoctorSchedule.start_time))
     return list(rows.all())
 
 @router.post("/schedules")
-async def create_schedule(data: ScheduleIn, db: AsyncSession=Depends(get_db), user=Depends(current_user)):
+async def create_schedule(data: ScheduleIn, db: AsyncSession=Depends(get_db), user=Depends(staff_user)):
     doctor=await db.scalar(select(Doctor).where(Doctor.id==data.doctor_id,
                          Doctor.tenant_id==user.tenant_id,Doctor.is_active.is_(True)))
     if not doctor: raise HTTPException(404,"Doctor not found")
@@ -58,7 +58,7 @@ async def create_schedule(data: ScheduleIn, db: AsyncSession=Depends(get_db), us
     await db.commit(); await db.refresh(obj); return obj
 
 @router.delete("/schedules/{schedule_id}")
-async def delete_schedule(schedule_id: UUID, db: AsyncSession=Depends(get_db), user=Depends(current_user)):
+async def delete_schedule(schedule_id: UUID, db: AsyncSession=Depends(get_db), user=Depends(staff_user)):
     obj=await db.scalar(select(DoctorSchedule).where(DoctorSchedule.id==schedule_id,
                                                     DoctorSchedule.tenant_id==user.tenant_id))
     if not obj: raise HTTPException(404,"Schedule not found")
@@ -68,7 +68,7 @@ async def delete_schedule(schedule_id: UUID, db: AsyncSession=Depends(get_db), u
 
 @router.get("/availability")
 async def availability(doctor_id: UUID, service_id: UUID, day: date,
-                       db: AsyncSession=Depends(get_db), user=Depends(current_user)):
+                       db: AsyncSession=Depends(get_db), user=Depends(staff_user)):
     doctor=await db.scalar(select(Doctor).where(Doctor.id==doctor_id,Doctor.tenant_id==user.tenant_id,
                                                Doctor.is_active.is_(True)))
     service=await db.scalar(select(Service).where(Service.id==service_id,Service.tenant_id==user.tenant_id,
@@ -104,7 +104,7 @@ async def availability(doctor_id: UUID, service_id: UUID, day: date,
     return {"date":day.isoformat(),"timezone":str(tz),"slots":slots}
 
 @router.post("/appointments/{appointment_id}/confirm")
-async def confirm_appointment(appointment_id: UUID, db: AsyncSession=Depends(get_db), user=Depends(current_user)):
+async def confirm_appointment(appointment_id: UUID, db: AsyncSession=Depends(get_db), user=Depends(staff_user)):
     obj=await db.scalar(select(Appointment).where(Appointment.id==appointment_id,
                                                   Appointment.tenant_id==user.tenant_id))
     if not obj: raise HTTPException(404,"Appointment not found")
@@ -114,7 +114,7 @@ async def confirm_appointment(appointment_id: UUID, db: AsyncSession=Depends(get
 
 @router.post("/appointments/{appointment_id}/reschedule")
 async def reschedule_appointment(appointment_id: UUID, data: RescheduleIn,
-                                 db: AsyncSession=Depends(get_db), user=Depends(current_user)):
+                                 db: AsyncSession=Depends(get_db), user=Depends(staff_user)):
     obj=await db.scalar(select(Appointment).where(Appointment.id==appointment_id,
                                                   Appointment.tenant_id==user.tenant_id))
     if not obj: raise HTTPException(404,"Appointment not found")
@@ -143,20 +143,20 @@ async def reschedule_appointment(appointment_id: UUID, data: RescheduleIn,
 
 @router.get("/audit-logs")
 async def audit_logs(limit: int=Query(default=100,ge=1,le=500),
-                     db: AsyncSession=Depends(get_db), user=Depends(current_user)):
+                     db: AsyncSession=Depends(get_db), user=Depends(staff_user)):
     rows=await db.scalars(select(AuditLog).where(AuditLog.tenant_id==user.tenant_id)
                           .order_by(AuditLog.created_at.desc()).limit(limit))
     return list(rows.all())
 
 @router.get("/notifications")
 async def notifications(limit: int=Query(default=100,ge=1,le=500),
-                        db: AsyncSession=Depends(get_db), user=Depends(current_user)):
+                        db: AsyncSession=Depends(get_db), user=Depends(staff_user)):
     rows=await db.scalars(select(Notification).where(Notification.tenant_id==user.tenant_id)
                           .order_by(Notification.created_at.desc()).limit(limit))
     return list(rows.all())
 
 @router.post("/notifications")
-async def queue_notification(data: NotificationIn, db: AsyncSession=Depends(get_db), user=Depends(current_user)):
+async def queue_notification(data: NotificationIn, db: AsyncSession=Depends(get_db), user=Depends(staff_user)):
     if data.channel not in {"sms","telegram","email"}: raise HTTPException(422,"Unsupported channel")
     if data.appointment_id:
         appt=await db.scalar(select(Appointment).where(Appointment.id==data.appointment_id,Appointment.tenant_id==user.tenant_id))
@@ -181,12 +181,12 @@ class HolidayIn(BaseModel):
     title: str = ""
 
 @router.get("/holidays")
-async def list_holidays(db: AsyncSession=Depends(get_db), user=Depends(current_user)):
+async def list_holidays(db: AsyncSession=Depends(get_db), user=Depends(staff_user)):
     rows=await db.scalars(select(ClinicHoliday).where(ClinicHoliday.tenant_id==user.tenant_id).order_by(ClinicHoliday.holiday_date))
     return list(rows.all())
 
 @router.post("/holidays")
-async def create_holiday(data: HolidayIn, db: AsyncSession=Depends(get_db), user=Depends(current_user)):
+async def create_holiday(data: HolidayIn, db: AsyncSession=Depends(get_db), user=Depends(staff_user)):
     exists=await db.scalar(select(ClinicHoliday).where(ClinicHoliday.tenant_id==user.tenant_id,ClinicHoliday.holiday_date==data.holiday_date.isoformat()))
     if exists: raise HTTPException(409,"Holiday already exists")
     obj=ClinicHoliday(tenant_id=user.tenant_id,holiday_date=data.holiday_date.isoformat(),title=data.title)

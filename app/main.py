@@ -10,6 +10,8 @@ from app.api.webhooks import router as webhook_router
 from app.api.admin import router as admin_router
 from app.api.operations import router as operations_router
 from app.api.documents import router as documents_router
+from app.api.registration import router as registration_router
+from app.api.portal import router as portal_router
 from app.services.storage import ensure_bucket
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -42,3 +44,5 @@ app.include_router(webhook_router,prefix=settings.API_V1_PREFIX)
 app.include_router(admin_router,prefix=settings.API_V1_PREFIX)
 app.include_router(operations_router,prefix=settings.API_V1_PREFIX)
 app.include_router(documents_router,prefix=settings.API_V1_PREFIX)
+app.include_router(registration_router,prefix=settings.API_V1_PREFIX)
+app.include_router(portal_router,prefix=settings.API_V1_PREFIX)

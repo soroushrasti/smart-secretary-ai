@@ -19,3 +19,9 @@ async def current_user(credentials: HTTPAuthorizationCredentials = Depends(beare
     if not user:
         raise HTTPException(401, "User not found or inactive")
     return user
+STAFF_ROLES = ("admin", "secretary")
+async def staff_user(user=Depends(current_user)):
+    """Clinic staff only. Doctors and patients (self-registered) must use /portal endpoints."""
+    if user.role not in STAFF_ROLES:
+        raise HTTPException(403, "Staff access required")
+    return user

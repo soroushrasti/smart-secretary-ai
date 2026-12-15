@@ -69,3 +69,22 @@ class MessageIn(BaseModel):
     content: str
 class TaskUpdate(BaseModel):
     status: str
+
+class _Register(BaseModel):
+    full_name: str = Field(min_length=2, max_length=180)
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=72)
+class ClinicRegisterIn(_Register):
+    clinic_name: str = Field(min_length=2, max_length=180)
+class DoctorRegisterIn(_Register):
+    tenant_slug: str
+    specialty: str = Field(default="", max_length=180)
+class PatientRegisterIn(_Register):
+    tenant_slug: str
+    phone: str = Field(min_length=5, max_length=40)
+class RegisterOut(TokenOut):
+    role: str
+    tenant_slug: str
+class ClinicPublic(ORM):
+    name: str
+    slug: str
