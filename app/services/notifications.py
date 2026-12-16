@@ -54,3 +54,16 @@ async def send_email(recipient: str, subject: str, body: str) -> NotificationRes
         return NotificationResult(True)
     except Exception as exc:
         return NotificationResult(False,error=type(exc).__name__)
+
+async def send_whatsapp(phone_number_id: str, to: str, text: str) -> NotificationResult:
+    if not settings.WHATSAPP_ACCESS_TOKEN:
+        return NotificationResult(False, error="WhatsApp access token is not configured")
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            r = await client.post(f"https://graph.facebook.com/v20.0/{phone_number_id}/messages",
+                headers={"Authorization": f"Bearer {settings.WHATSAPP_ACCESS_TOKEN}"},
+                json={"messaging_product": "whatsapp", "to": to, "type": "text", "text": {"body": text}})
+            r.raise_for_status()
+            return NotificationResult(True, str((r.json().get("messages") or [{}])[0].get("id", "")))
+    except Exception as exc:
+        return NotificationResult(False, error=type(exc).__name__)

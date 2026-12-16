@@ -18,3 +18,17 @@ async def send_appointment_reminder(appointment_id: str):
             provider_message_id=result.provider_id,error_message=result.error))
         await db.commit()
         return {"status":"sent" if result.ok else "failed","error":result.error}
+
+from app.agent import engine
+
+@activity.defn(name="agent_prepare")
+async def agent_prepare(req: dict) -> dict: return await engine.prepare_turn(req)
+
+@activity.defn(name="agent_llm_step")
+async def agent_llm_step(messages: list) -> dict: return await engine.llm_step(messages)
+
+@activity.defn(name="agent_run_tool")
+async def agent_run_tool(req: dict) -> dict: return await engine.exec_tool(req)
+
+@activity.defn(name="agent_persist")
+async def agent_persist(req: dict) -> dict: return await engine.persist_turn(req)

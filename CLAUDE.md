@@ -58,3 +58,12 @@ See `docs/SDLC.md` §Roadmap. Not yet done: `.venv`, automated tests for registr
 
 ## Server deployment
 `deploy/server-deploy.sh` is a self-contained script for a Linux server: upload only that file and run `sudo bash server-deploy.sh` (re-run to update). It installs docker, clones/updates both repos from GitHub (`/opt/smart-secretary`), creates `.env` once with random secrets, writes a compose override (publishes API on 8000, builds FE nginx on 80, sets `API_URL`/CORS to `PUBLIC_HOST`) and starts everything. Options via env vars (see script header). It deploys what is **pushed to GitHub** — push `main` of both repos first. Untested on a real server so far (compose merge was validated locally).
+
+## AI agent (the core product)
+- Public chat `POST /api/v1/public/chat` (+ Telegram `/webhooks/telegram`, WhatsApp `/webhooks/whatsapp`) → `services/agent.run_agent_turn` → **`AgentTurnWorkflow`** (Temporal, `workflows/agent_turn.py`): activities `agent_prepare → (agent_llm_step → agent_run_tool)* → agent_persist` (wrappers over `agent/engine.py`). Falls back to in-process if Temporal is unreachable (`AGENT_USE_TEMPORAL=false` forces it).
+- `agent/tools.py` = tool schemas + implementations (search doctors, slots, book with per-doctor advisory lock + idempotency key, list/cancel, external directory, human handoff). Appointment list/cancel is scoped to the creating conversation (no phone-only access).
+- `agent/llm_chat.py`: `LLM_MODE=mock` (rule-based, no LLM) | `openai_compatible` | `ollama`. Local model: `docker compose --profile local-llm up -d ollama`, `docker compose exec ollama ollama pull qwen2.5:7b-instruct`, then `LLM_MODE=ollama LLM_BASE_URL=http://ollama:11434/v1 LLM_MODEL=qwen2.5:7b-instruct`. Local-model path is NOT yet tested here.
+- Tool exchanges are stored as `Message` rows with direction `tool_call`/`tool` (staff message view filters to inbound/outbound).
+- External directory (`services/directory.py`, `EXTERNAL_DIRECTORY_URL` template with `{query}`/`{city}`): informational only, disabled when empty; the real Paziresh24/other API endpoint is not verified.
+- Worktrees: `scripts/dev_up_project.sh` pins compose project name; `scripts/seed_demo.py`, `chat_smoke.py`, `list_agent_workflows.py` run inside the api container (`docker compose exec -T api python - < scripts/x.py`).
+- FE: `/` is now the public chat (`pages/chat.component.ts`); staff dashboard moved to `/dashboard`.

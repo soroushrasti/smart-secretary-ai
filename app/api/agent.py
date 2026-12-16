@@ -22,7 +22,7 @@ async def classify(data: AgentRequest, user=Depends(staff_user)):
 @router.post("/message")
 async def agent_message(data:AgentMessageRequest,db:AsyncSession=Depends(get_db),user=Depends(staff_user)):
     if not data.message.strip(): raise HTTPException(422,"Message cannot be empty")
-    if data.channel not in {"web","telegram","sms"}: raise HTTPException(422,"Unsupported channel")
+    if data.channel not in {"web","telegram","sms","whatsapp"}: raise HTTPException(422,"Unsupported channel")
     conversation=None
     if data.conversation_id:
         conversation=await db.scalar(select(Conversation).where(Conversation.id==data.conversation_id,Conversation.tenant_id==user.tenant_id))
