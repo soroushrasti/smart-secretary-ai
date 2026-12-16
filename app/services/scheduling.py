@@ -24,3 +24,34 @@ async def validate_slot(db, tenant_id, doctor_id, start_at, duration_minutes):
     if not any(x.start_time<=local_start.time() and x.end_time>=local_end.time() and aligned(x) for x in rows):
         return False, "Requested time is outside doctor working hours or not aligned to an available slot"
     return True, "ok"
+
+
+async def compute_slots(db, tenant, doctor_id, duration_minutes, day):
+    """Free (start, end) datetimes for one doctor on one local day. Single source of truth for the agent."""
+    from datetime import datetime, time
+    from app.models.entities import Appointment
+    tz = ZoneInfo(tenant.timezone or "Asia/Tehran")
+    if await db.scalar(select(ClinicHoliday).where(ClinicHoliday.tenant_id == tenant.id,
+                                                   ClinicHoliday.holiday_date == day.isoformat())):
+        return []
+    schedules = (await db.scalars(select(DoctorSchedule).where(
+        DoctorSchedule.tenant_id == tenant.id, DoctorSchedule.doctor_id == doctor_id,
+        DoctorSchedule.weekday == day.weekday(), DoctorSchedule.is_active.is_(True)))).all()
+    if not schedules:
+        return []
+    day_start = datetime.combine(day, time.min, tzinfo=tz)
+    busy = (await db.scalars(select(Appointment).where(
+        Appointment.tenant_id == tenant.id, Appointment.doctor_id == doctor_id,
+        Appointment.status.in_(["confirmed", "pending"]),
+        Appointment.start_at < day_start + timedelta(days=1), Appointment.end_at > day_start))).all()
+    now_local = datetime.now(tz)
+    out, duration = [], timedelta(minutes=duration_minutes)
+    for s in schedules:
+        cursor = datetime.combine(day, s.start_time, tzinfo=tz)
+        finish = datetime.combine(day, s.end_time, tzinfo=tz)
+        while cursor + duration <= finish:
+            end = cursor + duration
+            if cursor > now_local and not any(a.start_at < end and a.end_at > cursor for a in busy):
+                out.append((cursor, end))
+            cursor += timedelta(minutes=s.slot_minutes)
+    return sorted(out)

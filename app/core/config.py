@@ -25,6 +25,17 @@ class Settings(BaseSettings):
     LLM_BASE_URL: str = ""
     LLM_API_KEY: str = ""
     LLM_MODEL: str = ""
+    LLM_TEMPERATURE: float = 0.2
+    LLM_TIMEOUT_SECONDS: int = 90
+    AGENT_USE_TEMPORAL: bool = True
+    AGENT_MAX_STEPS: int = 6
+    PUBLIC_CLINIC_DIRECTORY: bool = True
+    EXTERNAL_DIRECTORY_URL: str = ""
+    EXTERNAL_DIRECTORY_API_KEY: str = ""
+    WHATSAPP_ACCESS_TOKEN: str = ""
+    WHATSAPP_VERIFY_TOKEN: str = ""
+    WHATSAPP_APP_SECRET: str = ""
+    WHATSAPP_DEFAULT_TENANT_SLUG: str = ""
     TELEGRAM_BOT_TOKEN: str = ""
     TELEGRAM_WEBHOOK_SECRET: str = ""
     KAVENEGAR_API_KEY: str = ""

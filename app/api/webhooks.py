@@ -4,7 +4,9 @@ from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import Tenant, Conversation, Integration
 from app.services.agent import process_inbound
-from app.services.notifications import send_telegram
+from app.services.notifications import send_telegram, send_whatsapp
+import hmac, hashlib
+from fastapi import Query, Response
 router=APIRouter(prefix="/webhooks",tags=["webhooks"])
 @router.post("/telegram")
 async def telegram_webhook(request: Request, x_telegram_bot_api_secret_token: str | None = Header(default=None)):
@@ -41,6 +43,47 @@ async def telegram_webhook(request: Request, x_telegram_bot_api_secret_token: st
         result=await process_inbound(db,conv.tenant_id,conv,text)
     await send_telegram(chat_id,result["reply"])
     return {"accepted":True,"intent":result["intent"],"requires_human":result["requires_human"]}
+@router.get("/whatsapp")
+async def whatsapp_verify(mode: str = Query(alias="hub.mode", default=""), token: str = Query(alias="hub.verify_token", default=""),
+                          challenge: str = Query(alias="hub.challenge", default="")):
+    if settings.WHATSAPP_VERIFY_TOKEN and mode == "subscribe" and hmac.compare_digest(token, settings.WHATSAPP_VERIFY_TOKEN):
+        return Response(content=challenge, media_type="text/plain")
+    raise HTTPException(403, "Verification failed")
+
+@router.post("/whatsapp")
+async def whatsapp_webhook(request: Request):
+    """WhatsApp Cloud API. Tenant is resolved from an active Integration(provider=whatsapp, config.phone_number_id)."""
+    if not settings.WHATSAPP_ACCESS_TOKEN: raise HTTPException(503, "WhatsApp integration is not configured")
+    raw = await request.body()
+    if settings.WHATSAPP_APP_SECRET:
+        expected = "sha256=" + hmac.new(settings.WHATSAPP_APP_SECRET.encode(), raw, hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(expected, request.headers.get("x-hub-signature-256", "")):
+            raise HTTPException(403, "Invalid signature")
+    payload = await request.json()
+    handled = 0
+    for entry in payload.get("entry", []):
+        for change in entry.get("changes", []):
+            value = change.get("value", {})
+            pnid = (value.get("metadata") or {}).get("phone_number_id", "")
+            for msg in value.get("messages", []):
+                text = ((msg.get("text") or {}).get("body") or "").strip(); sender = str(msg.get("from", ""))
+                if not text or not sender: continue
+                async with SessionLocal() as db:
+                    tenant = None
+                    integ = await db.scalar(select(Integration).where(Integration.provider == "whatsapp", Integration.is_active.is_(True),
+                                                                     Integration.config["phone_number_id"].astext == pnid))
+                    if integ: tenant = await db.scalar(select(Tenant).where(Tenant.id == integ.tenant_id, Tenant.is_active.is_(True)))
+                    if not tenant and settings.WHATSAPP_DEFAULT_TENANT_SLUG:
+                        tenant = await db.scalar(select(Tenant).where(Tenant.slug == settings.WHATSAPP_DEFAULT_TENANT_SLUG, Tenant.is_active.is_(True)))
+                    if not tenant: continue
+                    conv = await db.scalar(select(Conversation).where(Conversation.tenant_id == tenant.id, Conversation.channel == "whatsapp",
+                                                                      Conversation.external_id == sender, Conversation.status == "open"))
+                    if not conv:
+                        conv = Conversation(tenant_id=tenant.id, channel="whatsapp", external_id=sender); db.add(conv); await db.flush()
+                    result = await process_inbound(db, tenant.id, conv, text)
+                await send_whatsapp(pnid, sender, result["reply"]); handled += 1
+    return {"accepted": True, "handled": handled}
+
 @router.post("/{provider}")
 async def generic_webhook(provider: str, request: Request):
     raise HTTPException(501,f"Webhook adapter for {provider} is not implemented")

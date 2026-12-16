@@ -46,3 +46,5 @@ app.include_router(operations_router,prefix=settings.API_V1_PREFIX)
 app.include_router(documents_router,prefix=settings.API_V1_PREFIX)
 app.include_router(registration_router,prefix=settings.API_V1_PREFIX)
 app.include_router(portal_router,prefix=settings.API_V1_PREFIX)
+from app.api.public import router as public_router
+app.include_router(public_router,prefix=settings.API_V1_PREFIX)
