@@ -1,3 +1,4 @@
+import uuid
 from fastapi import APIRouter, Depends, HTTPException, Header
 from sqlalchemy import select, and_
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,14 +21,62 @@ async def doctors(db: AsyncSession=Depends(get_db), user=Depends(staff_user)):
 @router.post("/doctors", response_model=DoctorOut)
 async def add_doctor(data: DoctorIn, db: AsyncSession=Depends(get_db), user=Depends(staff_user)):
     obj=Doctor(tenant_id=user.tenant_id, **data.model_dump()); db.add(obj); await db.commit(); await db.refresh(obj); return obj
+@router.patch("/doctors/{doctor_id}", response_model=DoctorOut)
+async def update_doctor(
+    doctor_id: uuid.UUID,
+    data: DoctorUpdate,
+    db: AsyncSession = Depends(get_db),
+    user=Depends(staff_user)
+):
+    doctor = await db.scalar(
+        select(Doctor).where(
+            Doctor.id == doctor_id,
+            tenant_filter(Doctor, user)
+        )
+    )
 
+    if not doctor:
+        raise HTTPException(404, "Doctor not found")
+
+    updates = data.model_dump(exclude_unset=True, exclude_none=True)
+
+    for field, value in updates.items():
+        setattr(doctor, field, value)
+
+    await db.commit()
+    await db.refresh(doctor)
+    return doctor
 @router.get("/services", response_model=list[ServiceOut])
 async def services(db: AsyncSession=Depends(get_db), user=Depends(staff_user)):
     return list((await db.scalars(select(Service).where(tenant_filter(Service,user)))).all())
 @router.post("/services", response_model=ServiceOut)
 async def add_service(data: ServiceIn, db: AsyncSession=Depends(get_db), user=Depends(staff_user)):
     obj=Service(tenant_id=user.tenant_id, **data.model_dump()); db.add(obj); await db.commit(); await db.refresh(obj); return obj
+@router.patch("/services/{service_id}", response_model=ServiceOut)
+async def update_service(
+    service_id: uuid.UUID,
+    data: ServiceUpdate,
+    db: AsyncSession = Depends(get_db),
+    user=Depends(staff_user)
+):
+    service = await db.scalar(
+        select(Service).where(
+            Service.id == service_id,
+            tenant_filter(Service, user)
+        )
+    )
 
+    if not service:
+        raise HTTPException(404, "Service not found")
+
+    updates = data.model_dump(exclude_unset=True, exclude_none=True)
+
+    for field, value in updates.items():
+        setattr(service, field, value)
+
+    await db.commit()
+    await db.refresh(service)
+    return service
 @router.get("/patients", response_model=list[PatientOut])
 async def patients(db: AsyncSession=Depends(get_db), user=Depends(staff_user)):
     return list((await db.scalars(select(Patient).where(tenant_filter(Patient,user)).order_by(Patient.created_at.desc()).limit(500))).all())
@@ -37,7 +86,36 @@ async def add_patient(data: PatientIn, db: AsyncSession=Depends(get_db), user=De
     try: await db.commit()
     except Exception: await db.rollback(); raise HTTPException(409, "Patient phone already exists for this clinic")
     await db.refresh(obj); return obj
+@router.patch("/patients/{patient_id}", response_model=PatientOut)
+async def update_patient(
+    patient_id: uuid.UUID,
+    data: PatientUpdate,
+    db: AsyncSession = Depends(get_db),
+    user=Depends(staff_user)
+):
+    patient = await db.scalar(
+        select(Patient).where(
+            Patient.id == patient_id,
+            tenant_filter(Patient, user)
+        )
+    )
 
+    if not patient:
+        raise HTTPException(404, "Patient not found")
+
+    updates = data.model_dump(exclude_unset=True, exclude_none=True)
+
+    for field, value in updates.items():
+        setattr(patient, field, value)
+
+    try:
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise HTTPException(409, "Patient phone already exists for this clinic")
+
+    await db.refresh(patient)
+    return patient
 @router.get("/appointments", response_model=list[AppointmentOut])
 async def appointments(db: AsyncSession=Depends(get_db), user=Depends(staff_user)):
     return list((await db.scalars(select(Appointment).where(tenant_filter(Appointment,user)).order_by(Appointment.start_at.desc()).limit(500))).all())
