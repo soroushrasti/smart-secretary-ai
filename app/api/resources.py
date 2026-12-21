@@ -182,7 +182,7 @@ async def create_conversation(data: ConversationIn, db: AsyncSession=Depends(get
 async def get_messages(conversation_id: str, db: AsyncSession=Depends(get_db), user=Depends(staff_user)):
     conv=await db.scalar(select(Conversation).where(Conversation.id==conversation_id,tenant_filter(Conversation,user)))
     if not conv: raise HTTPException(404,"Conversation not found")
-    return list((await db.scalars(select(Message).where(Message.conversation_id==conv.id,tenant_filter(Message,user)).order_by(Message.created_at))).all())
+    return list((await db.scalars(select(Message).where(Message.conversation_id==conv.id,Message.direction.in_(["inbound","outbound"]),tenant_filter(Message,user)).order_by(Message.created_at))).all())
 @router.post("/conversations/{conversation_id}/messages")
 async def send_message(conversation_id: str, data: MessageIn, db: AsyncSession=Depends(get_db), user=Depends(staff_user)):
     conv=await db.scalar(select(Conversation).where(Conversation.id==conversation_id,tenant_filter(Conversation,user)))

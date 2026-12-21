@@ -94,7 +94,15 @@ services:
         condition: service_started
     restart: unless-stopped
 
+  ollama:
+    # Local LLM runtime, OpenAI-compatible at http://ollama:11434/v1. Start with: --profile local-llm
+    image: ollama/ollama:latest
+    profiles: ["local-llm"]
+    volumes: [ollama_data:/root/.ollama]
+    restart: unless-stopped
+
 volumes:
+  ollama_data:
   postgres_data:
   redis_data:
   minio_data:
