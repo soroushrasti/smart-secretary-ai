@@ -18,6 +18,9 @@ class UserOut(ORM):
 class DoctorIn(BaseModel):
     full_name: str
     specialty: str = ""
+class DoctorUpdate(BaseModel):
+    full_name: str | None = None
+    specialty: str | None = None
 class DoctorOut(ORM):
     id: UUID
     full_name: str
@@ -28,6 +31,11 @@ class ServiceIn(BaseModel):
     duration_minutes: int = Field(default=30, ge=5, le=480)
     price: float = 0
     description: str = ""
+class ServiceUpdate(BaseModel):
+    name: str | None = None
+    duration_minutes: int | None = Field(default=None, ge=5, le=480)
+    price: float | None = None
+    description: str | None = None
 class ServiceOut(ORM):
     id: UUID
     name: str
@@ -40,6 +48,11 @@ class PatientIn(BaseModel):
     phone: str
     email: str = ""
     notes: str = ""
+class PatientUpdate(BaseModel):
+    full_name: str | None = None
+    phone: str | None = None
+    email: str | None = None
+    notes: str | None = None
 class PatientOut(ORM):
     id: UUID
     full_name: str
