@@ -101,3 +101,12 @@ class RegisterOut(TokenOut):
 class ClinicPublic(ORM):
     name: str
     slug: str
+
+class ForgotPasswordIn(BaseModel):
+    email: EmailStr
+    tenant_slug: str = Field(min_length=1, max_length=100)
+
+
+class ResetPasswordIn(BaseModel):
+    token: str = Field(min_length=32, max_length=200)
+    new_password: str = Field(min_length=8, max_length=72)

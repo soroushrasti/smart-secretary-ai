@@ -22,6 +22,9 @@ class ScheduleIn(BaseModel):
     end_time: time
     slot_minutes: int = Field(default=30, ge=5, le=240)
 
+
+class ScheduleStatusIn(BaseModel):
+    is_active: bool
 class RescheduleIn(BaseModel):
     start_at: datetime
 
@@ -66,6 +69,44 @@ async def delete_schedule(schedule_id: UUID, db: AsyncSession=Depends(get_db), u
     await audit(db,user,"schedule.disabled","doctor_schedule",schedule_id)
     await db.commit(); return {"status":"disabled"}
 
+
+@router.patch("/schedules/{schedule_id}/status")
+async def update_schedule_status(
+    schedule_id: UUID,
+    data: ScheduleStatusIn,
+    db: AsyncSession = Depends(get_db),
+    user=Depends(staff_user)
+):
+    obj = await db.scalar(
+        select(DoctorSchedule).where(
+            DoctorSchedule.id == schedule_id,
+            DoctorSchedule.tenant_id == user.tenant_id
+        )
+    )
+    if not obj:
+        raise HTTPException(404, "Schedule not found")
+
+    if data.is_active and not obj.is_active:
+        overlap = await db.scalar(
+            select(DoctorSchedule).where(
+                DoctorSchedule.tenant_id == user.tenant_id,
+                DoctorSchedule.doctor_id == obj.doctor_id,
+                DoctorSchedule.weekday == obj.weekday,
+                DoctorSchedule.is_active.is_(True),
+                DoctorSchedule.id != obj.id,
+                DoctorSchedule.start_time < obj.end_time,
+                DoctorSchedule.end_time > obj.start_time
+            )
+        )
+        if overlap:
+            raise HTTPException(409, "Schedule overlaps an existing active schedule")
+
+    obj.is_active = data.is_active
+    action = "schedule.enabled" if data.is_active else "schedule.disabled"
+    await audit(db, user, action, "doctor_schedule", schedule_id)
+    await db.commit()
+    await db.refresh(obj)
+    return obj
 @router.get("/availability")
 async def availability(doctor_id: UUID, service_id: UUID, day: date,
                        db: AsyncSession=Depends(get_db), user=Depends(staff_user)):
@@ -192,3 +233,4 @@ async def create_holiday(data: HolidayIn, db: AsyncSession=Depends(get_db), user
     obj=ClinicHoliday(tenant_id=user.tenant_id,holiday_date=data.holiday_date.isoformat(),title=data.title)
     db.add(obj); await audit(db,user,"holiday.created","clinic_holiday",details={"date":data.holiday_date.isoformat()})
     await db.commit(); await db.refresh(obj); return obj
+

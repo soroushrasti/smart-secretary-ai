@@ -46,5 +46,6 @@ class Settings(BaseSettings):
     SMTP_FROM: str = ""
     SMTP_USE_TLS: bool = True
     PUBLIC_WEBHOOK_BASE_URL: str = "http://localhost:8000"
+    FRONTEND_BASE_URL: str = "http://localhost:4200"
     LOG_LEVEL: str = "INFO"
 settings = Settings()
