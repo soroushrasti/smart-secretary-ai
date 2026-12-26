@@ -35,10 +35,17 @@ async def send_sms_kavenegar(receptor: str, message: str) -> NotificationResult:
         return NotificationResult(False,error=type(exc).__name__)
 
 
+def smtp_sender() -> str:
+    """Sender address; falls back to the SMTP login (Gmail requires they match)."""
+    return settings.SMTP_FROM or settings.SMTP_USERNAME
+
+def smtp_configured() -> bool:
+    return bool(settings.SMTP_HOST and smtp_sender() and settings.SMTP_USERNAME and settings.SMTP_PASSWORD)
+
 def _send_email_sync(recipient: str, subject: str, body: str):
     import smtplib
     from email.message import EmailMessage
-    msg=EmailMessage(); msg["From"]=settings.SMTP_FROM; msg["To"]=recipient; msg["Subject"]=subject; msg.set_content(body)
+    msg=EmailMessage(); msg["From"]=smtp_sender(); msg["To"]=recipient; msg["Subject"]=subject; msg.set_content(body)
     with smtplib.SMTP(settings.SMTP_HOST,settings.SMTP_PORT,timeout=20) as server:
         server.ehlo()
         if settings.SMTP_USE_TLS: server.starttls(); server.ehlo()
@@ -46,13 +53,14 @@ def _send_email_sync(recipient: str, subject: str, body: str):
         server.send_message(msg)
 
 async def send_email(recipient: str, subject: str, body: str) -> NotificationResult:
-    import asyncio
-    if not settings.SMTP_HOST or not settings.SMTP_FROM:
+    import asyncio, logging
+    if not smtp_configured():
         return NotificationResult(False,error="SMTP is not configured")
     try:
         await asyncio.to_thread(_send_email_sync,recipient,subject,body)
         return NotificationResult(True)
     except Exception as exc:
+        logging.getLogger(__name__).error("SMTP send failed via %s:%s: %s", settings.SMTP_HOST, settings.SMTP_PORT, type(exc).__name__)
         return NotificationResult(False,error=type(exc).__name__)
 
 async def send_whatsapp(phone_number_id: str, to: str, text: str) -> NotificationResult:

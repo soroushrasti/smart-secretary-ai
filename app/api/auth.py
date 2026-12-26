@@ -18,7 +18,7 @@ from app.schemas import (
 from app.core.security import verify_password, create_access_token, hash_password
 from app.core.config import settings
 from app.deps import current_user
-from app.services.notifications import send_email
+from app.services.notifications import send_email, smtp_configured
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -57,7 +57,7 @@ async def forgot_password(
     }
 
     # Do not create unusable reset tokens when email is not configured.
-    if not settings.SMTP_HOST or not settings.SMTP_FROM:
+    if not smtp_configured():
         return generic_response
 
     user = await db.scalar(

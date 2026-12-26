@@ -21,6 +21,9 @@
 #   API_PORT      public API port             (default 8000)
 #   GITHUB_TOKEN  token for private repos (read access)
 #   BACKEND_REPO / FRONTEND_REPO  override clone URLs
+#   SMTP_USERNAME / SMTP_PASSWORD  mail login for password-reset emails (Gmail address + app password).
+#                 Saved in .env; later runs may omit them. Optional: SMTP_HOST (default smtp.gmail.com),
+#                 SMTP_PORT (587), SMTP_FROM (default = SMTP_USERNAME), SMTP_USE_TLS (true)
 #
 # NOTE: deploy clones are for deployment only. Local edits inside them are discarded on update
 # (git reset --hard). The .env file and docker volumes (database, files) are kept.
@@ -117,11 +120,26 @@ else
   NEW_ENV=0
 fi
 # Keep host-dependent values in sync on every run (safe to re-apply).
-set_env() { # KEY VALUE
-  if grep -q "^$1=" "$ENV_FILE"; then sed -i "s|^$1=.*|$1=$2|" "$ENV_FILE"; else echo "$1=$2" >> "$ENV_FILE"; fi
+set_env() { # KEY VALUE (safe for any characters)
+  local tmp; tmp="$(mktemp)"
+  grep -v "^$1=" "$ENV_FILE" > "$tmp" || true
+  printf "%s=%s\n" "$1" "$2" >> "$tmp"
+  cat "$tmp" > "$ENV_FILE"; rm -f "$tmp"
 }
 set_env CORS_ORIGINS "$FE_ORIGIN"
 set_env PUBLIC_WEBHOOK_BASE_URL "$API_ORIGIN"
+set_env FRONTEND_BASE_URL "$FE_ORIGIN"   # base of the password-reset link in emails
+# SMTP (Gmail-style, same as finder_home_electric_charger). Only overwritten when passed in.
+for k in SMTP_HOST SMTP_PORT SMTP_USERNAME SMTP_PASSWORD SMTP_FROM SMTP_USE_TLS; do
+  if [ -n "${!k:-}" ]; then set_env "$k" "${!k}"; fi
+done
+# older .env files have an empty SMTP_HOST; default to Gmail like the other project
+if [ -z "$(grep "^SMTP_HOST=" "$ENV_FILE" | cut -d= -f2-)" ]; then set_env SMTP_HOST smtp.gmail.com; fi
+if [ -z "$(grep "^SMTP_USERNAME=" "$ENV_FILE" | cut -d= -f2-)" ] || [ -z "$(grep "^SMTP_PASSWORD=" "$ENV_FILE" | cut -d= -f2-)" ]; then
+  SMTP_WARN=1
+else
+  SMTP_WARN=0
+fi
 
 # ---- compose override: publish API + add frontend ---------------------------
 cat > "$OVERRIDE" <<EOF
@@ -174,6 +192,10 @@ if [ "$NEW_ENV" -eq 1 ]; then
     password  : $(grep '^BOOTSTRAP_ADMIN_PASSWORD=' "$ENV_FILE" | cut -d= -f2-)
   Secrets are stored in $ENV_FILE (mode 600). Back this file up.
 EOF
+fi
+if [ "${SMTP_WARN:-0}" -eq 1 ]; then
+  echo; echo "  WARNING: SMTP_USERNAME/SMTP_PASSWORD not set - password-reset emails are disabled."
+  echo "  Re-run with SMTP_USERNAME=... SMTP_PASSWORD=... (see script header)."
 fi
 cat <<EOF
 
