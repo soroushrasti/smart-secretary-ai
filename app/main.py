@@ -13,6 +13,7 @@ from app.api.documents import router as documents_router
 from app.api.registration import router as registration_router
 from app.api.portal import router as portal_router
 from app.services.storage import ensure_bucket
+from app.api.workflows import router as workflows_router
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     if settings.ENVIRONMENT.lower() == "production":
@@ -48,3 +49,4 @@ app.include_router(registration_router,prefix=settings.API_V1_PREFIX)
 app.include_router(portal_router,prefix=settings.API_V1_PREFIX)
 from app.api.public import router as public_router
 app.include_router(public_router,prefix=settings.API_V1_PREFIX)
+app.include_router(workflows_router, prefix=settings.API_V1_PREFIX)
